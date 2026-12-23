@@ -2,6 +2,8 @@
 # Called only by the protected macOS release job. Never use a developer's login keychain.
 set -euo pipefail
 : "${CSC_LINK:?Missing CSC_LINK}" "${CSC_KEY_PASSWORD:?Missing CSC_KEY_PASSWORD}"
+: "${APPLE_TEAM_ID:?Missing expected APPLE_TEAM_ID}"
+[[ "$APPLE_TEAM_ID" =~ ^[A-Z0-9]{10}$ ]]
 : "${APPLE_API_KEY:?Missing APPLE_API_KEY}" "${APPLE_API_KEY_ID:?Missing APPLE_API_KEY_ID}" "${APPLE_API_ISSUER:?Missing APPLE_API_ISSUER}"
 [[ "${GITHUB_ACTIONS:-}" == true && "${GITHUB_REF:-}" == refs/heads/main && "$(uname -s)" == Darwin ]]
 umask 077
@@ -37,6 +39,11 @@ identity="$(security find-identity -v -p codesigning "$keychain" | awk '/"Develo
 sign() {
   codesign --force --keychain "$keychain" --sign "$identity" --timestamp --options runtime "$1"
 }
+verify_team() {
+  local actual
+  actual="$(codesign -dv --verbose=4 "$1" 2>&1 | sed -n 's/^TeamIdentifier=//p')"
+  [[ "$actual" == "$APPLE_TEAM_ID" ]] || { echo 'Unexpected Developer ID team.' >&2; exit 1; }
+}
 notarize() {
   local json="$tmp/submission.json"
   xcrun notarytool submit "$1" --key "$tmp/notary.p8" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER" --wait --timeout 20m --output-format json > "$json"
@@ -45,6 +52,8 @@ notarize() {
 # Sign from inside out rather than deep-signing the outer container.
 sign "$helper"
 sign "$app"
+verify_team "$helper"
+verify_team "$app"
 codesign --verify --strict "$helper"
 codesign --verify --deep --strict "$app"
 ditto -c -k --keepParent "$app" "$tmp/app.zip"
@@ -59,6 +68,7 @@ ln -s /Applications "$staging/Applications"
 name="MacFanControl-$version-arm64.dmg"
 hdiutil create -quiet -volname MacFanControl -srcfolder "$staging" -format UDZO "dist/$name"
 codesign --force --keychain "$keychain" --sign "$identity" --timestamp "dist/$name"
+verify_team "dist/$name"
 codesign --verify --strict "dist/$name"
 notarize "dist/$name"
 xcrun stapler staple "dist/$name"
