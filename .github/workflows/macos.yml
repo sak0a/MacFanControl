@@ -27,8 +27,8 @@ jobs:
           test "$(uname -m)" = arm64
           swift test
           bash scripts/build.sh
-          lipo -verify_arch arm64 build/MacFanControl.app/Contents/MacOS/MacFanControl
-          lipo -verify_arch arm64 build/MacFanControl.app/Contents/MacOS/com.laurinfrank.MacFanControl.helper
+          lipo build/MacFanControl.app/Contents/MacOS/MacFanControl -verify_arch arm64
+          lipo build/MacFanControl.app/Contents/MacOS/com.laurinfrank.MacFanControl.helper -verify_arch arm64
       - id: version
         name: Read version from the built bundle
         run: |
