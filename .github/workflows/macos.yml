@@ -17,7 +17,11 @@ jobs:
     timeout-minutes: 25
     outputs:
       version: ${{ steps.version.outputs.version }}
+      release_ready: ${{ steps.release_policy.outputs.ready }}
     steps:
+      - name: Keep credentialed distribution blocked pending privileged-helper hardening
+        id: release_policy
+        run: echo 'ready=false' >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
@@ -49,7 +53,7 @@ jobs:
 
   sign:
     needs: build
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: needs.build.outputs.release_ready == 'true' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: macos-15
     environment: macos-release
     timeout-minutes: 55
@@ -66,6 +70,7 @@ jobs:
           ditto -x -k "$RUNNER_TEMP/macfan-build-input/unsigned-app.zip" build/
       - name: Sign, notarize, staple and verify the app and DMG
         env:
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
@@ -81,7 +86,7 @@ jobs:
 
   publish:
     needs: [build, sign]
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish
+    if: needs.build.outputs.release_ready == 'true' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
