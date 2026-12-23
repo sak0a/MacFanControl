@@ -5,7 +5,6 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 CONFIG="release"
-BUILD_DIR=".build/$(swift build --show-bin-path -c "$CONFIG" 2>/dev/null | xargs -I{} basename {})"
 BIN_DIR="$(swift build --show-bin-path -c "$CONFIG")"
 
 APP_NAME="MacFanControl"
@@ -64,7 +63,7 @@ codesign --force --sign - --timestamp=none \
 codesign --force --sign - --timestamp=none "${BUNDLE}"
 
 echo "==> verify"
-codesign --verify --verbose "${BUNDLE}" || true
+codesign --verify --deep --strict --verbose "${BUNDLE}"
 
 echo "==> done: ${BUNDLE}"
 ls -lh "${BUNDLE}/Contents/MacOS/"

@@ -39,12 +39,24 @@
 
 ## Installation
 
-1. Download `MacFanControl-vX.X.X.zip` from [Releases](../../releases)
-2. Unzip and move `MacFanControl.app` to `/Applications/`
-3. Launch the app (right-click → Open on first launch since it's ad-hoc signed)
-4. Click **"Install helper"** in the status bar when prompted — this installs the privileged daemon needed for fan control
+1. In [Releases](https://github.com/sak0a/MacFanControl/releases), select a release with a `MacFanControl-…-arm64.dmg` asset. The older v0.1.2 and earlier ZIPs are **not** Developer ID distribution builds.
+2. Open the signed DMG and drag **MacFanControl** to **Applications**. Eject the disk image, then open the installed copy.
+3. Monitoring needs no administrator privileges. Installing the optional fan-control helper still needs explicit macOS administrator approval. Signing is not a substitute for this prompt. If macOS cannot verify the app, stop rather than disabling Gatekeeper.
 
-Temperature monitoring works immediately. Fan control becomes available after the helper is installed.
+### Maintainers: release a Developer ID DMG
+
+**Release hold:** keep signing and publication off until the privileged helper installer and the helper’s caller identity checks have been hardened and validated on a disposable Mac. A valid Gatekeeper assessment verifies distribution, not authorization for privileged changes. Do not test by disabling macOS protections.
+
+The **macOS build and release** workflow runs tests and builds an ad-hoc app (never a public download) for pull requests. Only a manual run on `main` can request a signed build. Use a protected GitHub environment named `macos-release`, limited to `main` and approved by a release maintainer. Give only that environment the following secrets; never upload key material to issues, chat, logs, or the repository:
+
+| Secret | Source |
+| --- | --- |
+| `CSC_LINK` | Base64 of the password-protected Developer ID **Application** `.p12` containing its private key (not an App Store distribution certificate) |
+| `CSC_KEY_PASSWORD` | Password for that `.p12` |
+| `APPLE_API_KEY` | Full contents of the Apple team’s App Store Connect API private key (`.p8`) authorized for notarization |
+| `APPLE_API_KEY_ID`, `APPLE_API_ISSUER` | The corresponding key ID and issuer ID from App Store Connect |
+
+Use the original protected inputs, not values retrieved from another repository; GitHub does not expose saved secret values. For each new release bump `CFBundleShortVersionString` and `CFBundleVersion` in `Sources/MacFanControlApp/Resources/Info.plist`. From **Actions → macOS build and release → Run workflow**, select `main`. The default only builds and verifies the signed candidate and retains it as a workflow artifact. Select **publish** only for an explicitly reviewed release after checking the packaged app and privileged-helper installation on a disposable Mac. The workflow never installs the helper or changes fan settings. Publishing uses a new version/tag only and does not replace older assets. The release includes the `.dmg` and its SHA-256 checksum. Plain local `scripts/build.sh` is still ad-hoc for development.
 
 ## Building from Source
 

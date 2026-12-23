@@ -1,0 +1,110 @@
+name: macOS build and release
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a reviewed signed candidate as a new GitHub release
+        type: boolean
+        default: false
+        required: true
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 25
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Test and assemble the Apple Silicon app without credentials
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          swift test
+          bash scripts/build.sh
+          lipo -verify_arch arm64 build/MacFanControl.app/Contents/MacOS/MacFanControl
+          lipo -verify_arch arm64 build/MacFanControl.app/Contents/MacOS/com.laurinfrank.MacFanControl.helper
+      - id: version
+        name: Read version from the built bundle
+        run: |
+          set -euo pipefail
+          version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' build/MacFanControl.app/Contents/Info.plist)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Archive the assembled bundle with its executable modes
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        run: ditto -c -k --keepParent build/MacFanControl.app "$RUNNER_TEMP/unsigned-app.zip"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        with:
+          name: macfan-build-input
+          path: ${{ runner.temp }}/unsigned-app.zip
+          retention-days: 1
+          if-no-files-found: error
+
+  sign:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    environment: macos-release
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: macfan-build-input
+          path: ${{ runner.temp }}/macfan-build-input
+      - run: |
+          mkdir -p build
+          ditto -x -k "$RUNNER_TEMP/macfan-build-input/unsigned-app.zip" build/
+      - name: Sign, notarize, staple and verify the app and DMG
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: bash scripts/sign-release.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: macfan-verified-dmg
+          path: dist/
+          retention-days: 7
+          if-no-files-found: error
+
+  publish:
+    needs: [build, sign]
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency: macfan-publish
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: macfan-verified-dmg
+          path: dist
+      - name: Publish only a new verified release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        working-directory: dist
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          dmg="MacFanControl-$VERSION-arm64.dmg"
+          test -s "$dmg"
+          test -s "$dmg.sha256"
+          sha256sum --check "$dmg.sha256"
+          # The atomic create refuses an existing version rather than updating or reusing its tag.
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/v$VERSION" -f sha="$GITHUB_SHA" >/dev/null
+          gh release create "v$VERSION" "$dmg" "$dmg.sha256" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "MacFanControl v$VERSION" --generate-notes
+          gh release edit "v$VERSION" --repo "$GITHUB_REPOSITORY" --draft=false

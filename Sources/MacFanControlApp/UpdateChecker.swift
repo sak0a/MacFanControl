@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 
 enum UpdateChecker {
-    private static let repo = "laurinfrank/macfancontrol"
+    private static let repo = "sak0a/MacFanControl"
     private static let releasesURL = URL(string: "https://api.github.com/repos/\(repo)/releases/latest")!
 
     private static let lastCheckKey = "UpdateChecker.lastCheck"
