@@ -45,9 +45,9 @@
 
 ### Maintainers: release a Developer ID DMG
 
-**Release hold:** keep signing and publication off until the privileged helper installer and the helper’s caller identity checks have been hardened and validated on a disposable Mac. A valid Gatekeeper assessment verifies distribution, not authorization for privileged changes. Do not test by disabling macOS protections.
+**Release hold:** the workflow produces `release_ready=false`; both credentialed signing and publication are skipped, including on manual runs. No secret setup is needed during this hold. Keep signing and publication off until the privileged helper installer and the helper’s caller identity checks have been hardened and validated on a disposable Mac. A valid Gatekeeper assessment verifies distribution, not authorization for privileged changes. Do not test by disabling macOS protections.
 
-The **macOS build and release** workflow runs tests and builds an ad-hoc app (never a public download) for pull requests. Only a manual run on `main` can request a signed build. Use a protected GitHub environment named `macos-release`, limited to `main` and approved by a release maintainer. Give only that environment the following secrets; never upload key material to issues, chat, logs, or the repository:
+The **macOS build and release** workflow runs tests and builds an ad-hoc app (never a public download) for pull requests. Only a manual run on `main` can request a signed build. Use a protected GitHub environment named `macos-release`, limited to `main` and approved by a release maintainer. After a separately reviewed change lifts the hold, set the environment variable `APPLE_TEAM_ID` (Apple Developer membership’s Team ID) to verify the signer, and give only that environment the following secrets; never upload key material to issues, chat, logs, or the repository:
 
 | Secret | Source |
 | --- | --- |
