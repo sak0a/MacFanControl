@@ -27,7 +27,8 @@ let package = Package(
         .target(
             name: "MacFanControlCore",
             dependencies: ["SMCShim"],
-            path: "Sources/MacFanControlCore"
+            path: "Sources/MacFanControlCore",
+            linkerSettings: [.linkedFramework("Security")]
         ),
 
         // ---- SwiftUI GUI app ----

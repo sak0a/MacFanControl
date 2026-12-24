@@ -37,7 +37,7 @@ unset password
 identity="$(security find-identity -v -p codesigning "$keychain" | awk '/"Developer ID Application: / {print $2}')"
 [[ "$identity" =~ ^[0-9A-Fa-f]{40}$ ]] || { echo 'Expected exactly one valid Developer ID Application identity.' >&2; exit 1; }
 sign() {
-  codesign --force --keychain "$keychain" --sign "$identity" --timestamp --options runtime "$1"
+  codesign --force --keychain "$keychain" --sign "$identity" --timestamp --options runtime --identifier "$2" "$1"
 }
 verify_team() {
   local actual
@@ -50,10 +50,12 @@ notarize() {
   [[ "$(plutil -extract status raw -o - "$json")" == Accepted ]] || { echo 'Apple did not accept the notarization submission.' >&2; exit 1; }
 }
 # Sign from inside out rather than deep-signing the outer container.
-sign "$helper"
-sign "$app"
+sign "$helper" "com.laurinfrank.MacFanControl.helper.signed-v1"
+sign "$app" "com.laurinfrank.MacFanControl"
 verify_team "$helper"
 verify_team "$app"
+[[ "$(codesign -dv --verbose=4 "$helper" 2>&1 | sed -n 's/^Identifier=//p')" == "com.laurinfrank.MacFanControl.helper.signed-v1" ]]
+[[ "$(codesign -dv --verbose=4 "$app" 2>&1 | sed -n 's/^Identifier=//p')" == "com.laurinfrank.MacFanControl" ]]
 codesign --verify --strict "$helper"
 codesign --verify --deep --strict "$app"
 ditto -c -k --keepParent "$app" "$tmp/app.zip"

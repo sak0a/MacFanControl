@@ -31,12 +31,21 @@ final class HelperClient: @unchecked Sendable {
     }
 
     private let lock = NSLock()
+    private let peerRequirement = HelperSigningPolicy.verifiedPeerRequirement(for: .application)
     private var connection: NSXPCConnection?
     private(set) var state: State = .disconnected
 
     /// Returns the helper proxy configured to forward failures to `onError`.
     private func proxy(onError: @escaping @Sendable (Error) -> Void) -> FanHelperProtocol? {
         lock.lock(); defer { lock.unlock() }
+        guard HelperQualification.controlAvailable else {
+            state = .error("Fan-control qualification pending; monitoring only")
+            return nil
+        }
+        guard let peerRequirement else {
+            state = .error("Verified distribution identity unavailable; monitoring only")
+            return nil
+        }
         if connection == nil {
             let conn = NSXPCConnection(
                 machServiceName: HelperConstants.machServiceName,
@@ -50,6 +59,7 @@ final class HelperClient: @unchecked Sendable {
                              argumentIndex: 0,
                              ofReply: true)
             conn.remoteObjectInterface = iface
+            conn.setCodeSigningRequirement(peerRequirement)
 
             conn.invalidationHandler = { [weak self] in
                 self?.invalidate(reason: "invalidated")

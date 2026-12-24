@@ -3,10 +3,24 @@ import MacFanControlCore
 
 // MARK: - Privilege guard
 
+// Do not initialize the privileged service, even on a signed development
+// candidate, until its installation/restoration lifecycle is qualified.
+guard HelperQualification.controlAvailable else {
+    NSLog("helper: fan-control qualification hold")
+    exit(0)
+}
+
 guard getuid() == 0 else {
     FileHandle.standardError.write(Data(
         "MacFanControlHelper must run as root (launchd daemon).\n".utf8
     ))
+    exit(1)
+}
+
+// Require the distributed helper's publisher identity before starting the service.
+// A developer/ad-hoc binary never opens the privileged fan-control service.
+guard let peerRequirement = HelperSigningPolicy.verifiedPeerRequirement(for: .helper) else {
+    NSLog("helper: distribution identity unavailable")
     exit(1)
 }
 
@@ -22,12 +36,11 @@ final class ListenerDelegate: NSObject, NSXPCListenerDelegate, @unchecked Sendab
     func listener(_ listener: NSXPCListener,
                   shouldAcceptNewConnection newConnection: NSXPCConnection) -> Bool {
 
-        // Accept only connections from the real console user's uid. We are
-        // not using setCodeSigningRequirement because the binary is ad-hoc
-        // signed; defense in depth is the uid check.
+        // The listener verifies the signed application identity; restrict its
+        // admitted connections to the current console user as well.
         let clientUID = newConnection.effectiveUserIdentifier
         let consoleUID = getConsoleUID()
-        if clientUID != consoleUID {
+        if clientUID == 0 || consoleUID == 0 || clientUID != consoleUID {
             NSLog("helper: rejecting connection from uid=\(clientUID) (console uid=\(consoleUID))")
             return false
         }
@@ -91,6 +104,7 @@ service.start()
 let delegate = ListenerDelegate(service: service)
 let listener = NSXPCListener(machServiceName: HelperConstants.machServiceName)
 listener.delegate = delegate
+listener.setConnectionCodeSigningRequirement(peerRequirement)
 listener.resume()
 
 // Reapply override on wake. `NSWorkspace.didWakeNotification` is the AppKit

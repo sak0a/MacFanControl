@@ -58,6 +58,10 @@ The **macOS build and release** workflow runs tests and builds an ad-hoc app (ne
 
 Use the original protected inputs, not values retrieved from another repository; GitHub does not expose saved secret values. For each new release bump `CFBundleShortVersionString` and `CFBundleVersion` in `Sources/MacFanControlApp/Resources/Info.plist`. From **Actions → macOS build and release → Run workflow**, select `main`. The default only builds and verifies the signed candidate and retains it as a workflow artifact. Select **publish** only for an explicitly reviewed release after checking the packaged app and privileged-helper installation on a disposable Mac. The workflow never installs the helper or changes fan settings. Publishing uses a new version/tag only and does not replace older assets. The release includes the `.dmg` and its SHA-256 checksum. Plain local `scripts/build.sh` is still ad-hoc for development.
 
+## Signed helper qualification (in progress)
+
+This draft ([qualification #3](https://github.com/sak0a/MacFanControl/issues/3)) deliberately enables monitoring only. No installation, privileged writes or release distribution should be attempted until the signed, OS-managed helper lifecycle is qualified. Existing fan-control logic is retained for later integration; this is not a proposed removal of fan control from the product. See [Apple's ServiceManagement migration guide](https://developer.apple.com/documentation/servicemanagement/updating-helper-executables-from-earlier-versions-of-macos) and [code-signing requirements](https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements).
+
 ## Building from Source
 
 Requires the Swift toolchain (`/usr/bin/swift`), no Xcode needed.
@@ -68,7 +72,7 @@ bash scripts/build.sh
 
 The app bundle is assembled at `build/MacFanControl.app`.
 
-Helper install/uninstall scripts are available in `scripts/` for development, but normal users don't need them — the app handles installation via its UI.
+Do not install or remove the helper during this qualification draft. Native helper lifecycle testing will be performed on a separately approved disposable Mac.
 
 ## Usage
 
