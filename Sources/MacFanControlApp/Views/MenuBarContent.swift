@@ -115,6 +115,7 @@ struct MenuBarContent: View {
         case .installedButUnreachable:  return "Helper: installed (unreachable)"
         case .notInstalled:             return "Helper: not installed"
         case .unknown:                  return "Helper: checking…"
+        case .monitoringOnly:           return "Helper: monitoring only"
         }
     }
 

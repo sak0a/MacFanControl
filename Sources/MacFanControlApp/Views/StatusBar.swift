@@ -62,6 +62,10 @@ struct StatusBar: View {
             switch vm.installStatus {
             case .unknown:
                 EmptyView()
+            case .monitoringOnly:
+                Text("Fan-control qualification pending")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             case .notInstalled:
                 Button("Install helper…") {
                     Task { await vm.installHelper() }
@@ -101,7 +105,7 @@ struct StatusBar: View {
         case .running:                return .green
         case .installedButUnreachable: return .orange
         case .notInstalled:           return .gray
-        case .unknown:                return .gray
+        case .unknown, .monitoringOnly: return .gray
         }
     }
 }
