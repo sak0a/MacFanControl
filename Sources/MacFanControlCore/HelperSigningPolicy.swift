@@ -1,6 +1,12 @@
 import Foundation
 import Security
 
+/// Independent runtime hold for the qualification draft. Keep this false
+/// until the OS-managed lifecycle and restoration checks are qualified.
+public enum HelperQualification {
+    public static let controlAvailable = false
+}
+
 /// Code-signing roles for the distribution app and its helper.
 /// The service name and signing identifier are deliberately separate.
 public enum HelperSigningRole: String, Sendable {

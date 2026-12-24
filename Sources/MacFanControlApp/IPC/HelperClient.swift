@@ -38,6 +38,10 @@ final class HelperClient: @unchecked Sendable {
     /// Returns the helper proxy configured to forward failures to `onError`.
     private func proxy(onError: @escaping @Sendable (Error) -> Void) -> FanHelperProtocol? {
         lock.lock(); defer { lock.unlock() }
+        guard HelperQualification.controlAvailable else {
+            state = .error("Fan-control qualification pending; monitoring only")
+            return nil
+        }
         guard let peerRequirement else {
             state = .error("Verified distribution identity unavailable; monitoring only")
             return nil

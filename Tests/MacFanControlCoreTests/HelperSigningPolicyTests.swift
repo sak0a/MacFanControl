@@ -3,6 +3,10 @@ import Security
 @testable import MacFanControlCore
 
 final class HelperSigningPolicyTests: XCTestCase {
+    func testQualificationRuntimeHoldRemainsClosed() {
+        XCTAssertFalse(HelperQualification.controlAvailable)
+    }
+
     func testMissingAndMalformedTeamIdentifiersAreDenied() {
         let invalid: [String?] = [
             nil, "", "123", "ABCDEFGHIJK", "abcdefghij", "ABCDEF GHI",

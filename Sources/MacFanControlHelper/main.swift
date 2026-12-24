@@ -3,6 +3,13 @@ import MacFanControlCore
 
 // MARK: - Privilege guard
 
+// Do not initialize the privileged service, even on a signed development
+// candidate, until its installation/restoration lifecycle is qualified.
+guard HelperQualification.controlAvailable else {
+    NSLog("helper: fan-control qualification hold")
+    exit(0)
+}
+
 guard getuid() == 0 else {
     FileHandle.standardError.write(Data(
         "MacFanControlHelper must run as root (launchd daemon).\n".utf8
